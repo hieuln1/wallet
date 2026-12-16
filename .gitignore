@@ -1,0 +1,10 @@
+# nexxo-fp: d7ad7a22
+.DS_Store
+.env
+*.log
+.superpowers/
+node_modules/
+dist/
+build/
+.gradle/
+*.tsbuildinfo

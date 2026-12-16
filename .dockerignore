@@ -1,0 +1,6 @@
+# nexxo-fp: ebde1331
+**/node_modules
+**/build
+**/dist
+**/.gradle
+.git

@@ -1,0 +1,316 @@
+# nexxo-fp: 4811cf1e
+"openapi": "3.1.0"
+"info":
+  "title": "Wallet API"
+  "version": "1.0.0"
+  "description": "Session cookie __Host-session. Every POST needs an Origin header equal to WALLET_ORIGIN."
+"paths":
+  "/api/auth/register/options":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Ceremony"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required": ["handle"]
+              "properties":
+                "handle":
+                  "type": "string"
+                  "description": "Trimmed, lowercased, then ^[a-z0-9_]{3,20}$"
+  "/api/auth/register/verify":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Registered"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/CeremonyResult"
+  "/api/auth/login/options":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Ceremony"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required": ["handle"]
+              "properties":
+                "handle":
+                  "type": "string"
+                  "description": "Trimmed, lowercased, then ^[a-z0-9_]{3,20}$"
+  "/api/auth/login/verify":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Handle"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/CeremonyResult"
+  "/api/auth/recover/options":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Ceremony"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "required": ["handle", "code"]
+              "properties":
+                "handle":
+                  "type": "string"
+                  "description": "Trimmed, lowercased, then ^[a-z0-9_]{3,20}$"
+                "code":
+                  "type": "string"
+  "/api/auth/recover/verify":
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Handle"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/CeremonyResult"
+  "/api/auth/logout":
+    "post":
+      "responses":
+        "204":
+          "description": "Done"
+        "default":
+          "$ref": "#/components/responses/Error"
+  "/api/me":
+    "get":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Me"
+        "default":
+          "$ref": "#/components/responses/Error"
+  "/api/recipients/{handle}":
+    "get":
+      "parameters": [{"name": "handle", "in": "path", "required": true, "schema": {"type": "string"}}]
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Handle"
+        "default":
+          "$ref": "#/components/responses/Error"
+  "/api/transfers":
+    "get":
+      "parameters": [{"name": "cursor", "in": "query", "required": false, "schema": {"type": "string"}}]
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/TransferPage"
+        "default":
+          "$ref": "#/components/responses/Error"
+    "post":
+      "responses":
+        "200":
+          "description": "OK"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/TransferResult"
+        "default":
+          "$ref": "#/components/responses/Error"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/TransferRequest"
+      "parameters": [{"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+"components":
+  "responses":
+    "Error":
+      "description": "Error"
+      "content":
+        "application/json":
+          "schema":
+            "$ref": "#/components/schemas/Error"
+  "schemas":
+    "Ceremony":
+      "type": "object"
+      "required": ["flowId", "publicKey"]
+      "properties":
+        "flowId":
+          "type": "string"
+          "format": "uuid"
+        "publicKey":
+          "type": "object"
+          "additionalProperties": true
+          "description": "WebAuthn options in JSON form"
+    "CeremonyResult":
+      "type": "object"
+      "required": ["flowId", "credential"]
+      "properties":
+        "flowId":
+          "type": "string"
+          "format": "uuid"
+        "credential":
+          "type": "object"
+          "additionalProperties": true
+          "description": "credential.toJSON()"
+    "Registered":
+      "type": "object"
+      "required": ["handle", "recoveryCodes"]
+      "properties":
+        "handle":
+          "type": "string"
+        "recoveryCodes":
+          "type": "array"
+          "items":
+            "type": "string"
+          "minItems": 10
+          "maxItems": 10
+    "Handle":
+      "type": "object"
+      "required": ["handle"]
+      "properties":
+        "handle":
+          "type": "string"
+    "Me":
+      "type": "object"
+      "required": ["handle", "balance"]
+      "properties":
+        "handle":
+          "type": "string"
+        "balance":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Integer cents"
+    "TransferRequest":
+      "type": "object"
+      "required": ["to", "amount"]
+      "properties":
+        "to":
+          "type": "string"
+          "description": "Trimmed, lowercased, then ^[a-z0-9_]{3,20}$"
+        "amount":
+          "type": "string"
+          "pattern": "^[1-9][0-9]{0,6}$"
+          "description": "Cents, 1 to 1000000"
+        "note":
+          "type": "string"
+          "maxLength": 140
+    "Transfer":
+      "type": "object"
+      "required": ["id", "direction", "counterparty", "amount", "note", "balanceAfter", "createdAt"]
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "direction":
+          "type": "string"
+          "enum": ["in", "out"]
+        "counterparty":
+          "type": "string"
+        "amount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Integer cents"
+        "note":
+          "type": "string"
+        "balanceAfter":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Integer cents"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+    "TransferResult":
+      "type": "object"
+      "required": ["transfer", "balance"]
+      "properties":
+        "transfer":
+          "$ref": "#/components/schemas/Transfer"
+        "balance":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Integer cents"
+    "TransferPage":
+      "type": "object"
+      "required": ["items"]
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Transfer"
+        "nextCursor":
+          "type": ["string", "null"]
+    "Error":
+      "type": "object"
+      "required": ["error"]
+      "properties":
+        "error":
+          "type": "object"
+          "required": ["code", "message"]
+          "properties":
+            "code":
+              "type": "string"
+              "enum": ["invalid_input", "unauthenticated", "invalid_credentials", "forbidden_origin", "recipient_not_found", "handle_taken", "insufficient_funds", "idempotency_mismatch", "rate_limited"]
+            "message":
+              "type": "string"

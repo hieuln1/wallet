@@ -1,0 +1,18 @@
+# nexxo-fp: 938705a8
+name: ci
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-fingerprints.test.sh && scripts/check-fingerprints.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: cd api && ./gradlew test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: cd web && npm ci && npm run build && npm test
