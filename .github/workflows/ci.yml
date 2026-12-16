@@ -1,12 +1,17 @@
 # nexxo-fp: 938705a8
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      e2e: ${{ steps.detect.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
       - run: scripts/check-fingerprints.test.sh && scripts/check-fingerprints.sh
+      - run: scripts/check-source.test.sh && scripts/check-source.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,3 +21,28 @@ jobs:
         with:
           node-version: 26
       - run: cd web && npm ci && npm run build && npm test
+      - id: detect
+        run: |
+          if [ -d e2e ]; then echo "e2e=true"; else echo "e2e=false"; fi >> "$GITHUB_OUTPUT"
+  e2e:
+    needs: build
+    if: needs.build.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: docker compose up --build --detach
+      - name: Wait for the app
+        run: curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors "$BASE_URL/actuator/health"
+      - name: Browser test
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - if: failure()
+        run: docker compose logs
