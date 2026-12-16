@@ -63,7 +63,7 @@ A was picked because it is the stack you want to review.
 
 1. Insert the transfer with `ON CONFLICT DO NOTHING` on (initiator_id, idempotency_key).
 2. On conflict: same request hash returns the original result; different hash returns 422.
-3. Lock both accounts with `SELECT ... FOR UPDATE`, one at a time in id order (prevents deadlocks).
+3. Lock both accounts with `SELECT ... FOR NO KEY UPDATE`, one at a time in id order (prevents deadlocks). The first design said `FOR UPDATE`, which deadlocked in testing.
 4. Check funds, write two entries, update both balances, write the audit event, commit.
 
 The whole transfer is one `@Transactional` service method.

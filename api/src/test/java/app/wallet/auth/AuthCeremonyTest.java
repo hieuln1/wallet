@@ -65,7 +65,7 @@ class AuthCeremonyTest {
         assertThat(count("SELECT signature_count FROM passkeys WHERE user_id = ?", userId(handle))).isEqualTo(1);
         assertThat(jdbc.sql("SELECT action FROM audit_events WHERE user_id = ? ORDER BY id")
                         .param(userId(handle)).query(String.class).list())
-                .containsExactly("register", "login");
+                .containsExactly("register", "welcome_grant", "login");
     }
 
     @Test

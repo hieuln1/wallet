@@ -57,6 +57,7 @@ abstract class LedgerTestBase {
         var request = post("/api/transfers")
                 .with(as(user))
                 .with(csrf())
+                .header("Origin", "http://localhost:8080")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body));
         if (key != null) {
