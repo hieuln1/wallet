@@ -1,0 +1,73 @@
+<!-- nexxo-fp: cd32cad7 -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.wallet.ledger.LedgerMapper">
+    <insert id="insertAccount">
+        INSERT INTO accounts (id, user_id, balance) VALUES (#{id}, #{userId}, 0)
+    </insert>
+
+    <select id="findAccountId" resultType="java.util.UUID">
+        SELECT id FROM accounts WHERE user_id = #{userId}
+    </select>
+
+    <select id="findBalance" resultType="long">
+        SELECT balance FROM accounts WHERE id = #{accountId}
+    </select>
+
+    <select id="findRecipient" resultType="app.wallet.ledger.LedgerMapper$Recipient">
+        SELECT u.id AS user_id, u.handle, a.id AS account_id
+        FROM users u JOIN accounts a ON a.user_id = u.id
+        WHERE u.handle = #{handle}
+    </select>
+
+    <insert id="insertTransfer">
+        INSERT INTO transfers
+            (id, kind, initiator_id, idempotency_key, request_hash, from_account, to_account, amount, note)
+        VALUES
+            (#{id}, #{kind}, #{initiatorId}, #{idempotencyKey}, #{requestHash},
+             #{fromAccount}, #{toAccount}, #{amount}, #{note})
+        ON CONFLICT (initiator_id, idempotency_key) DO NOTHING
+    </insert>
+
+    <select id="findTransfer" resultType="app.wallet.ledger.LedgerMapper$StoredTransfer">
+        SELECT id, request_hash FROM transfers
+        WHERE initiator_id = #{initiatorId} AND idempotency_key = #{idempotencyKey}
+    </select>
+
+    <!-- Not FOR UPDATE: inserting a transfer already key-share locks both accounts, and two transfers
+         then deadlock upgrading those locks. NO KEY UPDATE still blocks other balance writers. -->
+    <select id="lockBalance" resultType="long">
+        SELECT balance FROM accounts WHERE id = #{accountId} FOR NO KEY UPDATE
+    </select>
+
+    <update id="updateBalance">
+        UPDATE accounts SET balance = #{balance} WHERE id = #{accountId}
+    </update>
+
+    <insert id="insertEntry">
+        INSERT INTO entries (transfer_id, account_id, amount, balance_after)
+        VALUES (#{transferId}, #{accountId}, #{amount}, #{balanceAfter})
+    </insert>
+
+    <sql id="entryWithTransfer">
+        SELECT e.id AS entry_id, e.transfer_id, e.amount, e.balance_after,
+               COALESCE(u.handle, 'Nexxo') AS counterparty, t.note, t.created_at
+        FROM entries e
+        JOIN transfers t ON t.id = e.transfer_id
+        JOIN accounts other
+          ON other.id = CASE WHEN e.account_id = t.from_account THEN t.to_account ELSE t.from_account END
+        LEFT JOIN users u ON u.id = other.user_id
+    </sql>
+
+    <select id="findEntry" resultType="app.wallet.ledger.EntryRow">
+        <include refid="entryWithTransfer"/>
+        WHERE e.transfer_id = #{transferId} AND e.account_id = #{accountId}
+    </select>
+
+    <select id="findEntries" resultType="app.wallet.ledger.EntryRow">
+        <include refid="entryWithTransfer"/>
+        WHERE e.account_id = #{accountId}
+        <if test="before != null">AND e.id &lt; #{before}</if>
+        ORDER BY e.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
