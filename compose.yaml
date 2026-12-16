@@ -1,0 +1,34 @@
+# nexxo-fp: a4eafa42
+# Runs the wallet on http://localhost:8080 (use Chrome or Firefox; Safari rejects
+# Secure cookies on http). The database password is for local use only.
+name: wallet
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wallet
+      POSTGRES_USER: wallet
+      POSTGRES_PASSWORD: wallet
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first start the server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "wallet", "-d", "wallet"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/wallet
+      SPRING_DATASOURCE_USERNAME: wallet
+      SPRING_DATASOURCE_PASSWORD: wallet
+      WALLET_ORIGIN: http://localhost:8080
+      WALLET_RP_ID: localhost
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  pgdata:
