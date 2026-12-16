@@ -23,10 +23,9 @@ class MigrationTest {
     /** One transfer from the system account with the given two entry amounts. */
     private UUID transfer(long debit, long credit) {
         var user = users.create("m" + UUID.randomUUID().toString().substring(0, 8));
-        UUID account = UUID.randomUUID();
+        UUID account = jdbc.sql("SELECT id FROM accounts WHERE user_id = ?").param(user.id()).query(UUID.class).single();
         UUID transfer = UUID.randomUUID();
         tx.executeWithoutResult(status -> {
-            jdbc.sql("INSERT INTO accounts (id, user_id, balance) VALUES (?, ?, 0)").params(account, user.id()).update();
             jdbc.sql("INSERT INTO transfers (id, kind, initiator_id, idempotency_key, request_hash, from_account, to_account, amount) "
                             + "VALUES (?, 'welcome', ?, ?, 'h', ?, ?, 100)")
                     .params(transfer, user.id(), transfer.toString(), SYSTEM, account)
