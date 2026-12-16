@@ -27,6 +27,7 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
 	implementation("com.yubico:webauthn-server-core:2.10.1")
+	implementation("com.fasterxml.jackson.core:jackson-core")
 	implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
