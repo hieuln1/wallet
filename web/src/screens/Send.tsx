@@ -6,7 +6,7 @@ import { HANDLE_HELP, normaliseHandle } from '../handle'
 import { formatCents, parseAmountToCents } from '../money'
 import { go } from '../route'
 
-/** A reviewed send that the server has not yet confirmed. */
+/** A submitted send that the server has not yet confirmed. */
 export type Pending = {
   from: string
   to: string
@@ -73,7 +73,6 @@ export default function Send({ pending, onPending }: Props) {
         // Same transfer, same key: the server then pays it at most once.
         key: unchanged ? pending.key : crypto.randomUUID(),
       }
-      onPending(next)
       setConfirming(next)
     } catch (error) {
       setMessage(describeError(error, 'Could not check the recipient. Try again.'))
@@ -85,6 +84,8 @@ export default function Send({ pending, onPending }: Props) {
   async function confirm(transfer: Pending) {
     setBusy(true)
     setMessage(null)
+    // Saved before the request leaves: the answer may never arrive.
+    onPending(transfer)
     try {
       await api.send(
         { to: transfer.to, amount: transfer.amount, ...(transfer.note && { note: transfer.note }) },
@@ -104,6 +105,12 @@ export default function Send({ pending, onPending }: Props) {
     <main>
       <h1>Send money</h1>
       {message && <p role="alert">{message}</p>}
+      {!confirming && me && pending?.from === me.handle && (
+        <p role="status">
+          Your last send of {formatCents(pending.amount)} to {pending.to} may not have gone through. Review and Confirm
+          it unchanged to finish it; it will not be paid twice.
+        </p>
+      )}
       {!me ? (
         !message && <p>Loading…</p>
       ) : confirming ? (

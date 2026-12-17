@@ -28,6 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetAllMocks()
   window.location.hash = ''
+  window.localStorage.clear()
 })
 
 const passkey = { toJSON: () => ({ id: 'cred' }) }
@@ -140,6 +141,53 @@ describe('sending', () => {
 
     await waitFor(() => expect(seen).toHaveLength(2))
     expect(seen[1].key).not.toBe(seen[0].key)
+  })
+
+  it('keeps the key across a page reload, so the send is not paid twice', async () => {
+    signedIn()
+    const seen = transfers(
+      () => HttpResponse.error(),
+      () => HttpResponse.json(sent),
+    )
+    let user = await openConfirm()
+    await user.click(confirm())
+    await screen.findByRole('alert')
+
+    cleanup() // the reload: all in-memory state is gone
+    user = userEvent.setup()
+    render(<App />)
+    expect((await screen.findByRole('status')).textContent).toMatch(/may not have gone through/i)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].key).toBe(seen[0].key)
+    expect(seen[1].body).toEqual(seen[0].body)
+    await waitFor(() => expect(window.localStorage.length).toBe(0))
+  })
+
+  it('keeps the key when the page reloads before any answer arrives', async () => {
+    signedIn()
+    const seen = transfers(
+      async () => {
+        await delay('infinite')
+        return HttpResponse.json(sent)
+      },
+      () => HttpResponse.json(sent),
+    )
+    let user = await openConfirm()
+    await user.click(confirm())
+    await waitFor(() => expect(seen).toHaveLength(1))
+
+    cleanup()
+    user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('status')
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].key).toBe(seen[0].key)
   })
 
   it('pays once on a double click', async () => {
