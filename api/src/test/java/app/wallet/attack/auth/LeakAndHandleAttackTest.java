@@ -150,17 +150,19 @@ class LeakAndHandleAttackTest extends AttackBase {
     }
 
     @Test
-    void theKelvinSignFoldsToPlainKAndNeverMakesASecondAccount() {
+    void theKelvinSignIsNotTheLetterK() {
         String ascii = "k" + newHandle().substring(1, 10);
         var alice = register(ascii);
+        String kelvin = "\u212A" + ascii.substring(1); // KELVIN SIGN lower-cases to ascii k
 
-        var kelvin = registerOptions("K" + ascii.substring(1)); // KELVIN SIGN lower-cases to ascii k
-
-        assertThat(kelvin.status()).isEqualTo(409); // it is the same handle, not a look-alike twin
+        for (var reply : List.of(registerOptions(kelvin), loginOptions(kelvin),
+                recoverOptions(kelvin, alice.codes().getFirst()))) {
+            assertThat(reply.status()).as(reply.text()).isEqualTo(400);
+            assertThat(reply.errorCode()).isEqualTo("invalid_input");
+        }
         assertThat(count("SELECT count(*) FROM users WHERE handle = ?", ascii)).isEqualTo(1);
-        assertThat(loginOptions("K" + ascii.substring(1)).body().path("publicKey").path("allowCredentials").size()).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM users WHERE handle !~ '^[a-z0-9_]{3,20}$'")).isZero();
-        assertThat(alice.handle()).isEqualTo(ascii);
+        assertThat(login(ascii, alice.key()).status()).isEqualTo(200);
     }
 
     @Test
