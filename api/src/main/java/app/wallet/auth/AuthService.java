@@ -97,7 +97,8 @@ class AuthService {
 
     Ceremony loginOptions(String rawHandle) {
         String handle = normalise(rawHandle);
-        // An unknown handle gets options with no credentials and fails at verify.
+        // An unknown handle gets options with a made-up credential id, so the answer does not tell it from a real
+        // one, and fails at verify.
         var request = webAuthn.startLogin(handle);
         try {
             return ceremony("login", handle, request.toJson(),
@@ -172,7 +173,9 @@ class AuthService {
     }
 
     private static String normalise(String handle) {
-        String normalised = handle == null ? "" : handle.strip().toLowerCase(Locale.ROOT);
+        // Refuse non-ASCII before lower-casing: U+212A (Kelvin sign) would otherwise become a plain k.
+        String stripped = handle == null ? "" : handle.strip();
+        String normalised = stripped.chars().allMatch(c -> c < 128) ? stripped.toLowerCase(Locale.ROOT) : "";
         if (!HANDLE.matcher(normalised).matches()) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "A handle is 3 to 20 letters, digits or underscores");
         }

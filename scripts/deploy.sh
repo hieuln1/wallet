@@ -37,7 +37,7 @@ gcloud run deploy "$service" \
   --memory 1Gi \
   --cpu-boost \
   --max-instances 1 \
-  --set-env-vars "WALLET_ORIGIN=$origin,WALLET_RP_ID=$host,SERVER_FORWARD_HEADERS_STRATEGY=native" \
+  --set-env-vars "WALLET_ORIGIN=$origin,WALLET_RP_ID=$host,WALLET_PROXY_HOPS=1" \
   --set-secrets "SPRING_DATASOURCE_URL=wallet-db-url:latest,SPRING_DATASOURCE_USERNAME=wallet-db-username:latest,SPRING_DATASOURCE_PASSWORD=wallet-db-password:latest"
 
 echo "Deployed. Use $origin (passkeys do not work on the service's other URL)."

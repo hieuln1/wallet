@@ -22,13 +22,14 @@ class SecurityConfig {
             Sessions sessions,
             JsonMapper json,
             @Value("${wallet.origin}") String origin,
-            @Value("${wallet.rate-limit.enabled}") boolean rateLimited) {
+            @Value("${wallet.rate-limit.enabled}") boolean rateLimited,
+            @Value("${wallet.rate-limit.proxy-hops}") int proxyHops) {
         var errors = new ErrorWriter(json);
         // The filters are not beans, so the servlet container does not register them a second time.
         http.addFilterBefore(new OriginFilter(origin, errors), UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(new SessionFilter(sessions), OriginFilter.class);
         if (rateLimited) {
-            http.addFilterAfter(new RateLimitFilter(errors), SessionFilter.class);
+            http.addFilterAfter(new RateLimitFilter(errors, proxyHops), SessionFilter.class);
         }
         return http
                 // OriginFilter checks every request that can change state, so CSRF tokens add nothing.
@@ -50,6 +51,9 @@ class SecurityConfig {
                         .requestMatchers("/actuator/health", "/", "/index.html", "/assets/**", "/favicon.svg",
                                 "/api/auth/**")
                         .permitAll()
+                        // Nothing else of the actuator, and the error page is only for error dispatches (above).
+                        .requestMatchers("/actuator/**", "/error")
+                        .denyAll()
                         .anyRequest()
                         .authenticated())
                 .build();

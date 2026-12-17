@@ -12,7 +12,9 @@ import com.yubico.webauthn.RelyingParty;
 import com.yubico.webauthn.StartAssertionOptions;
 import com.yubico.webauthn.StartRegistrationOptions;
 import com.yubico.webauthn.data.AuthenticatorSelectionCriteria;
+import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.PublicKeyCredential;
+import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions;
 import com.yubico.webauthn.data.RelyingPartyIdentity;
 import com.yubico.webauthn.data.ResidentKeyRequirement;
@@ -21,6 +23,7 @@ import com.yubico.webauthn.data.UserVerificationRequirement;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -31,6 +34,8 @@ import org.springframework.stereotype.Component;
 /** The two WebAuthn ceremonies. User verification is required in both. */
 @Component
 class WebAuthn {
+    private static final byte[] DECOY_KEY = Secrets.random(32);
+
     private final RelyingParty relyingParty;
 
     WebAuthn(
@@ -62,11 +67,23 @@ class WebAuthn {
     }
 
     AssertionRequest startLogin(String handle) {
-        return relyingParty.startAssertion(StartAssertionOptions.builder()
+        var request = relyingParty.startAssertion(StartAssertionOptions.builder()
                 .username(handle)
                 .userVerification(UserVerificationRequirement.REQUIRED)
                 .timeout(AuthService.CHALLENGE_LIFETIME.toMillis())
                 .build());
+        if (!request.getPublicKeyCredentialRequestOptions().getAllowCredentials().orElse(List.of()).isEmpty()) {
+            return request;
+        }
+        // No such user: offer one credential id that is stable for this handle and belongs to nobody.
+        var decoy = PublicKeyCredentialDescriptor.builder()
+                .id(new ByteArray(Secrets.hmac(DECOY_KEY, handle)))
+                .build();
+        return request.toBuilder()
+                .publicKeyCredentialRequestOptions(request.getPublicKeyCredentialRequestOptions().toBuilder()
+                        .allowCredentials(List.of(decoy))
+                        .build())
+                .build();
     }
 
     RegistrationResult finishRegistration(PublicKeyCredentialCreationOptions request, String credentialJson) {
