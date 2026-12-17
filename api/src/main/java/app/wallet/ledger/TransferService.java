@@ -48,9 +48,12 @@ class TransferService {
             throw invalid("Idempotency-Key must be a UUID");
         }
         String key = UUID.fromString(idempotencyKey).toString();
-        String to = Handles.normalise(request.to()).orElseThrow(() -> invalid("Invalid recipient"));
+        String to = Handles.normalise(request.to() instanceof String text ? text : null).orElseThrow(() -> invalid("Invalid recipient"));
         long amount = cents(request.amount());
-        String note = note(request.note());
+        if (request.note() != null && !(request.note() instanceof String)) {
+            throw invalid("Note must be text");
+        }
+        String note = note((String) request.note());
 
         var recipient = mapper.findRecipient(to);
         if (recipient == null) {

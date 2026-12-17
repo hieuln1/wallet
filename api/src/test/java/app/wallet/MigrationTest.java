@@ -20,22 +20,29 @@ class MigrationTest {
     @Autowired TransactionTemplate tx;
     @Autowired TestUsers users;
 
-    /** One transfer from the system account with the given two entry amounts. */
+    /**
+     * One transfer of 100 from a new user to another with the given two entry amounts. The balances are
+     * written to match the entries, so only the entry amounts can make the ledger rules fail.
+     */
     private UUID transfer(long debit, long credit) {
-        var user = users.create("m" + UUID.randomUUID().toString().substring(0, 8));
-        UUID account = jdbc.sql("SELECT id FROM accounts WHERE user_id = ?").param(user.id()).query(UUID.class).single();
+        var from = users.create("m" + UUID.randomUUID().toString().substring(0, 8));
+        var to = users.create("m" + UUID.randomUUID().toString().substring(0, 8));
+        UUID fromAccount = jdbc.sql("SELECT id FROM accounts WHERE user_id = ?").param(from.id()).query(UUID.class).single();
+        UUID toAccount = jdbc.sql("SELECT id FROM accounts WHERE user_id = ?").param(to.id()).query(UUID.class).single();
         UUID transfer = UUID.randomUUID();
         tx.executeWithoutResult(status -> {
             jdbc.sql("INSERT INTO transfers (id, kind, initiator_id, idempotency_key, request_hash, from_account, to_account, amount) "
-                            + "VALUES (?, 'welcome', ?, ?, 'h', ?, ?, 100)")
-                    .params(transfer, user.id(), transfer.toString(), SYSTEM, account)
+                            + "VALUES (?, 'transfer', ?, ?, 'h', ?, ?, 100)")
+                    .params(transfer, from.id(), transfer.toString(), fromAccount, toAccount)
                     .update();
-            jdbc.sql("INSERT INTO entries (transfer_id, account_id, amount, balance_after) VALUES (?, ?, ?, 0)")
-                    .params(transfer, SYSTEM, debit)
+            jdbc.sql("INSERT INTO entries (transfer_id, account_id, amount, balance_after) VALUES (?, ?, ?, ?)")
+                    .params(transfer, fromAccount, debit, 10_000 + debit)
                     .update();
-            jdbc.sql("INSERT INTO entries (transfer_id, account_id, amount, balance_after) VALUES (?, ?, ?, 0)")
-                    .params(transfer, account, credit)
+            jdbc.sql("INSERT INTO entries (transfer_id, account_id, amount, balance_after) VALUES (?, ?, ?, ?)")
+                    .params(transfer, toAccount, credit, 10_000 + credit)
                     .update();
+            jdbc.sql("UPDATE accounts SET balance = ? WHERE id = ?").params(10_000 + debit, fromAccount).update();
+            jdbc.sql("UPDATE accounts SET balance = ? WHERE id = ?").params(10_000 + credit, toAccount).update();
         });
         return transfer;
     }
