@@ -96,15 +96,86 @@ CREATE TRIGGER entries_no_truncate BEFORE TRUNCATE ON entries
 CREATE TRIGGER audit_events_no_truncate BEFORE TRUNCATE ON audit_events
     FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
 
-CREATE FUNCTION check_transfer_balances() RETURNS trigger LANGUAGE plpgsql AS $$
+-- The system account is the only one without a user, and it never changes into or out of that.
+CREATE UNIQUE INDEX accounts_single_system ON accounts ((user_id IS NULL)) WHERE user_id IS NULL;
+ALTER TABLE accounts ADD CONSTRAINT accounts_system_id
+    CHECK (user_id IS NOT NULL OR id = '00000000-0000-0000-0000-000000000001');
+
+CREATE FUNCTION keep_account_owner() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF (SELECT sum(amount) FROM entries WHERE transfer_id = NEW.transfer_id) <> 0 THEN
-        RAISE EXCEPTION 'entries of transfer % do not sum to zero', NEW.transfer_id;
+    IF NEW.id <> OLD.id OR NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+        RAISE EXCEPTION 'the id and the owner of an account cannot change';
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER accounts_keep_owner BEFORE UPDATE ON accounts
+    FOR EACH ROW EXECUTE FUNCTION keep_account_owner();
+CREATE TRIGGER accounts_no_delete BEFORE DELETE ON accounts
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER accounts_no_truncate BEFORE TRUNCATE ON accounts
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+
+-- A user gets the welcome grant once.
+CREATE UNIQUE INDEX transfers_one_welcome ON transfers (initiator_id) WHERE kind = 'welcome';
+
+-- Checked at commit, after all the statements of the transaction. A transfer is two entries: minus its amount
+-- on the from account, plus its amount on the to account; each entry's balance_after continues the account's
+-- previous entry, and the newest entry of an account equals the cached balance.
+CREATE FUNCTION check_entry() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    t transfers%ROWTYPE;
+    previous bigint;
+    cached bigint;
+BEGIN
+    SELECT * INTO t FROM transfers WHERE id = NEW.transfer_id;
+    IF (SELECT count(*) FROM entries WHERE transfer_id = t.id) <> 2
+        OR (SELECT count(*) FROM entries WHERE transfer_id = t.id AND account_id = t.from_account AND amount = -t.amount) <> 1
+        OR (SELECT count(*) FROM entries WHERE transfer_id = t.id AND account_id = t.to_account AND amount = t.amount) <> 1
+    THEN
+        RAISE EXCEPTION 'entries of transfer % do not sum to zero as -amount from and +amount to its accounts', t.id;
+    END IF;
+
+    SELECT balance_after INTO previous FROM entries
+        WHERE account_id = NEW.account_id AND id < NEW.id ORDER BY id DESC LIMIT 1;
+    IF NEW.balance_after <> COALESCE(previous, 0) + NEW.amount THEN
+        RAISE EXCEPTION 'entry % does not continue the balance of its account', NEW.id;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM entries WHERE account_id = NEW.account_id AND id > NEW.id) THEN
+        SELECT balance INTO cached FROM accounts WHERE id = NEW.account_id;
+        IF cached <> NEW.balance_after THEN
+            RAISE EXCEPTION 'the balance of account % differs from its newest entry', NEW.account_id;
+        END IF;
     END IF;
     RETURN NULL;
 END
 $$;
 
-CREATE CONSTRAINT TRIGGER entries_sum_to_zero AFTER INSERT ON entries
+CREATE CONSTRAINT TRIGGER entries_consistent AFTER INSERT ON entries
     DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW EXECUTE FUNCTION check_transfer_balances();
+    FOR EACH ROW EXECUTE FUNCTION check_entry();
+
+-- A transfer needs its entries (check_entry only runs when there is one), and its initiator is a party to it:
+-- the owner of the from account, or for the welcome grant the owner of the to account.
+CREATE FUNCTION check_transfer() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM entries WHERE transfer_id = NEW.id) THEN
+        RAISE EXCEPTION 'transfer % has no entries', NEW.id;
+    END IF;
+    IF NEW.kind = 'transfer' AND NOT EXISTS (
+            SELECT 1 FROM accounts WHERE id = NEW.from_account AND user_id = NEW.initiator_id) THEN
+        RAISE EXCEPTION 'transfer % was not started by the owner of its from account', NEW.id;
+    END IF;
+    IF NEW.kind = 'welcome' AND (NEW.from_account <> '00000000-0000-0000-0000-000000000001' OR NOT EXISTS (
+            SELECT 1 FROM accounts WHERE id = NEW.to_account AND user_id = NEW.initiator_id)) THEN
+        RAISE EXCEPTION 'welcome transfer % must go from the system account to the initiator', NEW.id;
+    END IF;
+    RETURN NULL;
+END
+$$;
+
+CREATE CONSTRAINT TRIGGER transfers_consistent AFTER INSERT ON transfers
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_transfer();

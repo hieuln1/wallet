@@ -226,7 +226,7 @@ class DatabaseAttackTest extends AttackBase {
         boolean committed = true;
         try {
             tx.executeWithoutResult(status -> newTransfer(jdbc, alice.id(), account(alice), account(bob), 100));
-        } catch (DataAccessException refused) {
+        } catch (DataAccessException | org.springframework.transaction.TransactionSystemException refused) {
             committed = false;
         }
         assertThat(committed).as("a transfer row with no money movement was committed").isFalse();

@@ -166,13 +166,16 @@ abstract class AttackBase {
 
     /**
      * Posts money straight into the ledger (a valid transfer row, two entries, two balances), so that a test can
-     * give an account more than the $100 welcome grant. The initiator must own one of the two accounts.
+     * give an account more than the $100 welcome grant. The ledger rules would refuse this (a user cannot start a
+     * transfer from the system account), so the triggers are switched off for this transaction only; the tests
+     * then prove the result with assertLedgerConsistent.
      */
     void move(UUID initiator, UUID from, UUID to, long amount) {
         tx.executeWithoutResult(status -> {
+            jdbc.sql("SET LOCAL session_replication_role = replica").update();
             UUID id = UUID.randomUUID();
             jdbc.sql("INSERT INTO transfers (id, kind, initiator_id, idempotency_key, request_hash, from_account,"
-                            + " to_account, amount, note) VALUES (?, 'welcome', ?, ?, 'attack', ?, ?, ?, '')")
+                            + " to_account, amount, note) VALUES (?, 'transfer', ?, ?, 'attack', ?, ?, ?, '')")
                     .params(id, initiator, "attack:" + id, from, to, amount)
                     .update();
             long fromBalance = jdbc.sql("UPDATE accounts SET balance = balance - ? WHERE id = ? RETURNING balance")
