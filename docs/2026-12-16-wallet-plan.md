@@ -171,7 +171,7 @@ Tests (Vitest):
 - Multi-stage image: build `web`, copy `dist` into the jar's `static/`, run on a Java 25 runtime as a non-root user, listen on `$PORT`.
 - `docker compose up` on a clean clone serves `http://localhost:8080` with Postgres (test in Chrome; Safari rejects `Secure` cookies on http).
 - CI: build, tests, browser test, fingerprint check, fail on `parseFloat` in `web/src` or `${` in `api/src/main/resources/mapper`.
-- `scripts/deploy.sh`: `gcloud run deploy` in `asia-southeast1`, 1 GiB, startup CPU boost, max 1 instance, secrets from Secret Manager, forwarded headers on. A script run by you, not automatic deploy **(my call, differs from the design: less setup)**.
+- `scripts/deploy.sh`: `gcloud run deploy` in `asia-southeast1`, 1 GiB, startup CPU boost, max 1 instance, secrets from Secret Manager, one proxy hop trusted for the rate limit (`WALLET_PROXY_HOPS=1`). A script run by you, not automatic deploy **(my call, differs from the design: less setup)**.
 - Use Neon's direct (not pooled) connection string.
 
 ## Task F: Integrate (one agent, 25 min)

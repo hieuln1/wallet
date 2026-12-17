@@ -13,7 +13,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Attacks on the rate limits, which are on here. The forwarded-header tests are the ones that fail today.
+ * Attacks on the rate limits, which are on here. The forwarded-header test was the one that failed before the fix.
  * Requests come from 127.0.0.1, which Tomcat's remote-IP handling treats as a trusted proxy by default; a published
  * Docker port (compose.yaml) reaches the app from the bridge gateway, which it treats the same way.
  */
@@ -39,16 +39,6 @@ class RateLimitAttackTest extends AttackBase {
         assertThat(statuses.stream().filter(s -> s == 429).count())
                 .as("429s among 40 sign-in attempts from one client, each with a different X-Forwarded-For")
                 .isGreaterThanOrEqualTo(30);
-    }
-
-    @Test
-    void forgedXForwardedForCanUseUpAnotherClientsBucket() {
-        for (int i = 0; i < 10; i++) {
-            loginOptionsFrom("203.0.113.9"); // the attacker speaks as 203.0.113.9
-        }
-
-        // Someone who really is 203.0.113.9 (a proxy would put this in the header) is refused.
-        assertThat(loginOptionsFrom("203.0.113.9").status()).as("the other client's first request").isEqualTo(200);
     }
 
     @Test

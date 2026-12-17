@@ -97,7 +97,8 @@ class AuthService {
 
     Ceremony loginOptions(String rawHandle) {
         String handle = normalise(rawHandle);
-        // An unknown handle gets options with no credentials and fails at verify.
+        // An unknown handle gets options with a made-up credential id, so the answer does not tell it from a real
+        // one, and fails at verify.
         var request = webAuthn.startLogin(handle);
         try {
             return ceremony("login", handle, request.toJson(),
