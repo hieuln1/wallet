@@ -10,7 +10,8 @@ FROM eclipse-temurin:25-jdk AS api
 WORKDIR /src
 COPY api .
 COPY --from=web /src/web/dist src/main/resources/static
-RUN ./gradlew bootJar --no-daemon
+# Maven Central sometimes answers 429 (Too Many Requests) to shared build machines, so try up to 3 times.
+RUN for attempt in 1 2 3; do ./gradlew bootJar --no-daemon && exit 0; echo "build attempt $attempt failed"; sleep $((attempt * 20)); done; exit 1
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system app
