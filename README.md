@@ -23,6 +23,30 @@ scripts/check-fingerprints.sh && scripts/check-source.sh
 
 The browser test (`e2e/`, Playwright) runs two sign-ups and one send against the Compose build. CI runs everything.
 
+## Try it by hand
+
+Use the live address above, or http://localhost:8080 after `docker compose up --build`. You need a browser with passkey support (Touch ID, Windows Hello, a phone or a security key). Use the exact address, because a passkey is tied to it.
+
+1. **Sign up.** Choose a handle (3 to 20 letters, digits or underscores) and create a passkey. You get $100.00 and 10 recovery codes. Copy the codes, because they are shown once.
+2. **Second user.** In a private window, sign up with another handle.
+3. **Send money.** From the first user, send $12.50 to the second with a note. Both balances and both histories should change at once: $87.50 and $112.50.
+4. **Refusals.** Try more than your balance, $0, a note over 140 characters, and your own handle. Each should be refused with a clear message and no balance change.
+5. **Paying twice.** Send, then reload the page before the answer arrives and send again. The page keeps the same idempotency key, so only one transfer exists.
+6. **Sign out and in** with the passkey. Then try **recovery**: on the sign-in screen enter your handle and one recovery code, and create a new passkey. The old passkeys and sessions stop working, and that code cannot be used again.
+7. **Rate limit.** Ten sign-in calls in a minute from one address are allowed, and the eleventh gets 429.
+
+Check the ledger yourself (local Compose only). Every balance should equal the sum of its entries, so this query returns no rows:
+
+```bash
+docker compose exec db psql -U wallet -d wallet -c "select a.id, a.balance, coalesce(sum(e.amount),0) as entries from accounts a left join entries e on e.account_id = a.id group by a.id having a.balance <> coalesce(sum(e.amount),0)"
+```
+
+Concurrency and money rules are covered by `ConcurrencyTest` and `MoneyAcceptanceTest`:
+
+```bash
+cd api && ./gradlew test --tests 'app.wallet.ledger.ConcurrencyTest' --tests 'app.wallet.acceptance.MoneyAcceptanceTest'
+```
+
 ## Scope
 
 - Sign up and sign in with a passkey (WebAuthn). Ten one-time recovery codes are shown once.
